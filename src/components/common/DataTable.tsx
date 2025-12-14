@@ -9,6 +9,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface Column<T> {
   key: keyof T | string;
@@ -23,6 +31,7 @@ interface DataTableProps<T> {
   searchPlaceholder?: string;
   onRowClick?: (item: T) => void;
   filters?: { key: string; label: string; options: { value: string; label: string }[] }[];
+  loading?: boolean;
 }
 
 export function DataTable<T extends { id: string }>({
@@ -31,6 +40,7 @@ export function DataTable<T extends { id: string }>({
   searchPlaceholder = 'Search...',
   onRowClick,
   filters,
+  loading = false,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -123,11 +133,11 @@ export function DataTable<T extends { id: string }>({
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="data-table">
-          <thead>
-            <tr>
+        <Table>
+          <TableHeader>
+            <TableRow>
               {columns.map(col => (
-                <th
+                <TableHead
                   key={col.key.toString()}
                   onClick={() => col.sortable && handleSort(col.key.toString())}
                   className={col.sortable ? 'cursor-pointer hover:bg-muted' : ''}
@@ -136,34 +146,45 @@ export function DataTable<T extends { id: string }>({
                   {sortKey === col.key && (
                     <span className="ml-1">{sortOrder === 'asc' ? '↑' : '↓'}</span>
                   )}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {paginatedData.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="text-center py-8 text-muted-foreground">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              // Loading State
+              Array.from({ length: 5 }).map((_, rowIndex) => (
+                <TableRow key={`loading-${rowIndex}`}>
+                  {columns.map((_, colIndex) => (
+                    <TableCell key={`loading-cell-${colIndex}`} className="p-4">
+                      <div className="h-4 bg-muted/50 rounded animate-pulse" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : paginatedData.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="text-center py-8 text-muted-foreground">
                   No data found
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               paginatedData.map(item => (
-                <tr
+                <TableRow
                   key={item.id}
                   onClick={() => onRowClick?.(item)}
                   className={onRowClick ? 'cursor-pointer' : ''}
                 >
                   {columns.map(col => (
-                    <td key={col.key.toString()}>
+                    <TableCell key={col.key.toString()}>
                       {col.render ? col.render(item) : (item as any)[col.key]}
-                    </td>
+                    </TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {/* Pagination */}

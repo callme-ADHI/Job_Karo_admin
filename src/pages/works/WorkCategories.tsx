@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Edit, Trash2, Eye, Search, X } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye } from 'lucide-react';
+import { DataTable } from '@/components/common/DataTable';
 import { useCategories, useUpdateCategory } from '@/hooks/useCategories';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -52,18 +53,18 @@ const WorkCategories = () => {
   const queryClient = useQueryClient();
   const { data: categories = [], isLoading } = useCategories();
   const updateCategory = useUpdateCategory();
-  
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  
-  // Edit form state
+
+  /* Edit form state */
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editBaseRate, setEditBaseRate] = useState('');
   const [editIsActive, setEditIsActive] = useState(true);
+  const [editIcon, setEditIcon] = useState('');
+  const [editTags, setEditTags] = useState('');
 
   const getTags = (category: Category): string[] => {
     if (category.metadata && typeof category.metadata === 'object' && 'tags' in category.metadata) {
@@ -72,13 +73,10 @@ const WorkCategories = () => {
     return [];
   };
 
-  const filteredCategories = categories.filter(cat => {
-    const tags = getTags(cat);
-    const matchesName = cat.name.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesTags = tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesDescription = cat.description?.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesName || matchesTags || matchesDescription;
-  });
+  const categoriesWithTags = categories.map(cat => ({
+    ...cat,
+    tagsString: getTags(cat).join(', ')
+  }));
 
   const handleView = (category: Category) => {
     setSelectedCategory(category);
@@ -91,6 +89,8 @@ const WorkCategories = () => {
     setEditDescription(category.description || '');
     setEditBaseRate(category.base_rate?.toString() || '');
     setEditIsActive(category.is_active ?? true);
+    setEditIcon(category.icon || '');
+    setEditTags(getTags(category).join(', '));
     setShowEditModal(true);
   };
 
@@ -101,15 +101,15 @@ const WorkCategories = () => {
 
   const confirmDelete = async () => {
     if (!selectedCategory) return;
-    
+
     try {
       const { error } = await supabase
         .from('categories')
         .delete()
         .eq('id', selectedCategory.id);
-      
+
       if (error) throw error;
-      
+
       toast.success('Category deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       setShowDeleteDialog(false);
@@ -120,30 +120,118 @@ const WorkCategories = () => {
 
   const saveEdit = async () => {
     if (!selectedCategory) return;
-    
+
     try {
-      await updateCategory.mutateAsync({
-        id: selectedCategory.id,
-        name: editName,
-        description: editDescription || undefined,
-        is_active: editIsActive,
-      });
-      
-      // Update base_rate separately since hook doesn't support it
-      if (editBaseRate) {
-        await supabase
-          .from('categories')
-          .update({ base_rate: parseFloat(editBaseRate) })
-          .eq('id', selectedCategory.id);
+      const tagsArray = editTags.split(',').map(t => t.trim()).filter(t => t);
+
+      const { error } = await supabase
+        .from('categories')
+        .update({
+          name: editName,
+          description: editDescription || null,
+          base_rate: editBaseRate ? parseFloat(editBaseRate) : null,
+          is_active: editIsActive,
+          icon: editIcon || null,
+          metadata: { tags: tagsArray }
+        })
+        .eq('id', selectedCategory.id);
+
+      if (error) {
+        if (error.code === '23505' || error.message.includes('409')) {
+          toast.error('Category name already exists');
+          return;
+        }
+        throw error;
       }
-      
+
       toast.success('Category updated successfully');
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       setShowEditModal(false);
     } catch (error) {
+      console.error('Update error:', error);
       toast.error('Failed to update category');
     }
   };
+
+  const columns = [
+    { key: 'name', header: 'Category Name', sortable: true },
+    {
+      key: 'description',
+      header: 'Description',
+      render: (cat: Category) => (
+        <span className="text-muted-foreground line-clamp-1" title={cat.description || ''}>
+          {cat.description || '-'}
+        </span>
+      )
+    },
+    {
+      key: 'base_rate',
+      header: 'Base Rate',
+      sortable: true,
+      render: (cat: Category) => (
+        <span className="font-medium">₹{cat.base_rate || 0}</span>
+      )
+    },
+    {
+      key: 'is_active',
+      header: 'Status',
+      render: (cat: Category) => <StatusBadge status={cat.is_active ? 'Active' : 'Inactive'} />
+    },
+    {
+      key: 'tagsString', // Use the flat string for searching
+      header: 'Tags',
+      render: (cat: Category) => {
+        const tags = getTags(cat);
+        return tags.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {tags.slice(0, 2).map(tag => (
+              <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>
+            ))}
+            {tags.length > 2 && <span className="text-xs text-muted-foreground self-center">+{tags.length - 2}</span>}
+          </div>
+        ) : '-';
+      }
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (cat: Category) => (
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleView(cat);
+            }}
+          >
+            <Eye className="w-4 h-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleEdit(cat);
+            }}
+          >
+            <Edit className="w-4 h-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-destructive hover:text-destructive"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDelete(cat);
+            }}
+          >
+            <Trash2 className="w-4 h-4" />
+          </Button>
+        </div>
+      )
+    }
+  ];
 
   if (isLoading) {
     return (
@@ -152,11 +240,7 @@ const WorkCategories = () => {
           <h1 className="page-title">Work Categories</h1>
           <p className="page-subtitle">Loading categories...</p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[...Array(6)].map((_, i) => (
-            <Skeleton key={i} className="h-40" />
-          ))}
-        </div>
+        <div className="bg-white rounded-lg border border-slate-200 h-96 animate-pulse" />
       </div>
     );
   }
@@ -174,85 +258,14 @@ const WorkCategories = () => {
         </Button>
       </div>
 
-      {/* Search */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-        <Input
-          placeholder="Search by name or tags..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10"
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+        <DataTable
+          data={categoriesWithTags}
+          columns={columns}
+          searchPlaceholder="Search categories..."
+          onRowClick={handleView}
         />
       </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredCategories.map(category => {
-          const tags = getTags(category);
-          return (
-            <Card key={category.id} className="hover:shadow-md transition-shadow">
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <CardTitle className="text-lg">{category.name}</CardTitle>
-                    <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                      {category.description || 'No description'}
-                    </p>
-                    {tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-2">
-                        {tags.slice(0, 3).map(tag => (
-                          <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>
-                        ))}
-                        {tags.length > 3 && (
-                          <Badge variant="outline" className="text-xs">+{tags.length - 3}</Badge>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <StatusBadge status={category.is_active ? 'Active' : 'Inactive'} />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-2xl font-bold text-foreground">₹{category.base_rate || 0}</p>
-                    <p className="text-xs text-muted-foreground">Base Rate</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button 
-                      variant="outline" 
-                      size="icon"
-                      onClick={() => handleView(category)}
-                    >
-                      <Eye className="w-4 h-4" />
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      size="icon"
-                      onClick={() => handleEdit(category)}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      size="icon" 
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => handleDelete(category)}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {filteredCategories.length === 0 && (
-        <div className="text-center py-12 text-muted-foreground">
-          {searchTerm ? 'No categories found matching your search.' : 'No categories yet. Create your first one!'}
-        </div>
-      )}
 
       {/* View Modal */}
       <Dialog open={showViewModal} onOpenChange={setShowViewModal}>
@@ -326,6 +339,24 @@ const WorkCategories = () => {
                 type="number"
                 value={editBaseRate}
                 onChange={(e) => setEditBaseRate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-icon">Icon URL / Name</Label>
+              <Input
+                id="edit-icon"
+                value={editIcon}
+                onChange={(e) => setEditIcon(e.target.value)}
+                placeholder="e.g. briefcase"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-tags">Tags</Label>
+              <Input
+                id="edit-tags"
+                value={editTags}
+                onChange={(e) => setEditTags(e.target.value)}
+                placeholder="Comma separated tags (e.g. urgent, premium)"
               />
             </div>
             <div className="flex items-center justify-between">

@@ -12,9 +12,12 @@ import {
   ChevronDown,
   ChevronRight,
   Shield,
+  Layers,
+  LogOut
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -39,45 +42,55 @@ const NavItem = ({ to, icon, label, collapsed, children }: NavItemProps) => {
 
   if (hasChildren) {
     return (
-      <div>
+      <div className="mb-1">
         <button
           onClick={() => setExpanded(!expanded)}
           className={cn(
-            'nav-item w-full justify-between group',
-            isActive ? 'text-primary bg-primary/5' : 'nav-item-inactive'
+            'flex items-center w-full px-3 py-2 rounded-md transition-all duration-200 group text-sm font-medium border border-transparent',
+            isActive
+              ? 'bg-slate-100 text-slate-900 border-slate-200'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
           )}
         >
-          <div className="flex items-center gap-3">
-            <span className={cn(
-              'transition-colors',
-              isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
-            )}>
-              {icon}
-            </span>
-            {!collapsed && <span>{label}</span>}
-          </div>
+          <span className={cn('min-w-[20px]', isActive ? 'text-slate-900' : 'text-slate-500 group-hover:text-slate-900 transition-colors')}>{icon}</span>
           {!collapsed && (
-            <span className="transition-transform duration-200">
-              {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </span>
+            <>
+              <span className="ml-3 flex-1 text-left">{label}</span>
+              <span className="transition-transform duration-200">
+                {expanded ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+              </span>
+            </>
           )}
         </button>
-        <div className={cn(
-          'ml-6 mt-1 space-y-1 overflow-hidden transition-all duration-200',
-          expanded && !collapsed ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
-        )}>
-          {children.map(child => (
-            <NavLink
-              key={child.to}
-              to={child.to}
-              className={({ isActive }) =>
-                cn('nav-item text-sm', isActive ? 'nav-item-active' : 'nav-item-inactive')
-              }
+        <AnimatePresence>
+          {expanded && !collapsed && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden"
             >
-              <span>{child.label}</span>
-            </NavLink>
-          ))}
-        </div>
+              <div className="ml-9 mt-1 space-y-0.5 border-l border-slate-200 pl-2">
+                {children.map(child => (
+                  <NavLink
+                    key={child.to}
+                    to={child.to}
+                    className={({ isActive }) =>
+                      cn(
+                        'block py-1.5 px-3 rounded-md text-xs font-medium transition-colors',
+                        isActive
+                          ? 'text-slate-900 bg-slate-100 font-semibold'
+                          : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                      )
+                    }
+                  >
+                    {child.label}
+                  </NavLink>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }
@@ -86,13 +99,21 @@ const NavItem = ({ to, icon, label, collapsed, children }: NavItemProps) => {
     <NavLink
       to={to}
       className={({ isActive }) =>
-        cn('nav-item group', isActive ? 'nav-item-active' : 'nav-item-inactive')
+        cn(
+          'flex items-center px-3 py-2 rounded-md mb-0.5 transition-all duration-200 group relative text-sm font-medium border border-transparent',
+          isActive
+            ? 'bg-slate-100 text-slate-900 border-slate-200 shadow-sm'
+            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+        )
       }
     >
-      <span className="transition-colors group-hover:text-primary">
-        {icon}
-      </span>
-      {!collapsed && <span>{label}</span>}
+      <span className={cn('min-w-[20px]', isActive ? 'text-slate-900' : 'text-slate-500 group-hover:text-slate-900 transition-colors')}>{icon}</span>
+      {!collapsed && <span className="ml-3">{label}</span>}
+      {collapsed && isActive && (
+        <div className="absolute left-full ml-3 px-2 py-1 bg-white text-slate-900 text-xs rounded border border-slate-200 shadow-xl whitespace-nowrap z-50">
+          {label}
+        </div>
+      )}
     </NavLink>
   );
 };
@@ -101,75 +122,80 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
   return (
     <aside
       className={cn(
-        'fixed left-0 top-0 h-screen bg-sidebar border-r border-sidebar-border flex flex-col transition-all duration-300 z-40',
-        collapsed ? 'w-16' : 'w-64'
+        'fixed left-0 top-0 h-screen bg-white border-r border-slate-200 flex flex-col transition-all duration-300 z-50',
+        collapsed ? 'w-20' : 'w-64'
       )}
     >
-      {/* Logo */}
-      <div className="h-16 flex items-center justify-center border-b border-sidebar-border px-3">
-        {collapsed ? (
-          <div className="w-10 h-10 bg-gradient-to-br from-primary to-primary/70 rounded-xl flex items-center justify-center shadow-lg transform hover:scale-105 transition-transform">
-            <span className="text-primary-foreground font-bold text-lg">JK</span>
+      {/* Brand */}
+      <div className="h-16 flex items-center px-6 border-b border-slate-200 bg-white">
+        <div className="flex items-center gap-3 w-full">
+          <div className="w-8 h-8 bg-slate-900 rounded flex items-center justify-center flex-shrink-0">
+            <Layers className="w-5 h-5 text-white" />
           </div>
-        ) : (
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-primary to-primary/70 rounded-xl flex items-center justify-center shadow-lg">
-              <span className="text-primary-foreground font-bold text-lg">JK</span>
-            </div>
-            <div>
-              <span className="font-bold text-lg text-foreground">JobKaro</span>
-              <span className="text-xs text-muted-foreground block -mt-1">Admin Portal</span>
-            </div>
+          <div className={cn(
+            "flex flex-col transition-opacity duration-300",
+            collapsed ? "opacity-0 w-0 overflow-hidden" : "opacity-100"
+          )}>
+            <span className="font-bold text-lg text-slate-900 tracking-tight">Admin<span className="font-light">Suite</span></span>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
-        <NavItem to="/dashboard" icon={<LayoutDashboard className="w-5 h-5" />} label="Dashboard" collapsed={collapsed} />
-        
-        <NavItem
-          to="/works"
-          icon={<Briefcase className="w-5 h-5" />}
-          label="Works"
-          collapsed={collapsed}
-          children={[
-            { to: '/works/overview', label: 'All Works Overview' },
-            { to: '/works/categories', label: 'Categories' },
-            { to: '/works/create', label: 'Create Category' },
-          ]}
-        />
+      <nav className="flex-1 px-4 py-6 space-y-6 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+        <div className="space-y-1">
+          <NavItem to="/dashboard" icon={<LayoutDashboard className="w-5 h-5" />} label="Dashboard" collapsed={collapsed} />
+          <NavItem to="/analytics" icon={<BarChart3 className="w-5 h-5" />} label="Analytics" collapsed={collapsed} />
+        </div>
 
-        <NavItem
-          to="/worker-approval"
-          icon={<UserCheck className="w-5 h-5" />}
-          label="Worker Approval"
-          collapsed={collapsed}
-        />
+        <div className="space-y-1">
+          {!collapsed && <p className="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Management</p>}
+          <NavItem
+            to="/works"
+            icon={<Briefcase className="w-5 h-5" />}
+            label="Works"
+            collapsed={collapsed}
+            children={[
+              { to: '/works/overview', label: 'All Works' },
+              { to: '/works/categories', label: 'Categories' },
+              { to: '/works/create', label: 'New Category' },
+            ]}
+          />
+          <NavItem
+            to="/profiles"
+            icon={<Users className="w-5 h-5" />}
+            label="Profiles"
+            collapsed={collapsed}
+            children={[
+              { to: '/profiles/all', label: 'Directory' },
+              { to: '/worker-approval', label: 'Approvals' },
+            ]}
+          />
+        </div>
 
-        <NavItem
-          to="/profiles"
-          icon={<Users className="w-5 h-5" />}
-          label="Profiles"
-          collapsed={collapsed}
-          children={[
-            { to: '/profiles/all', label: 'All Profiles' },
-          ]}
-        />
-
-        <NavItem to="/analytics" icon={<BarChart3 className="w-5 h-5" />} label="Analytics" collapsed={collapsed} />
-        <NavItem to="/reports" icon={<FileText className="w-5 h-5" />} label="Reports" collapsed={collapsed} />
-        <NavItem to="/notifications" icon={<Bell className="w-5 h-5" />} label="Notifications" collapsed={collapsed} />
-        <NavItem to="/payments" icon={<CreditCard className="w-5 h-5" />} label="Payments" collapsed={collapsed} />
-        <NavItem to="/audit-logs" icon={<Shield className="w-5 h-5" />} label="Audit Logs" collapsed={collapsed} />
-        <NavItem to="/settings" icon={<Settings className="w-5 h-5" />} label="Settings" collapsed={collapsed} />
+        <div className="space-y-1">
+          {!collapsed && <p className="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Finance</p>}
+          <NavItem to="/payments" icon={<CreditCard className="w-5 h-5" />} label="Payments" collapsed={collapsed} />
+          <NavItem to="/reports" icon={<FileText className="w-5 h-5" />} label="Reports" collapsed={collapsed} />
+        </div>
       </nav>
 
       {/* Footer */}
-      <div className="p-3 border-t border-sidebar-border">
+      <div className="p-4 border-t border-slate-200 bg-slate-50/50">
+        <div className="space-y-1">
+          <NavItem to="/settings" icon={<Settings className="w-5 h-5" />} label="Settings" collapsed={collapsed} />
+          <NavItem to="/audit-logs" icon={<Shield className="w-5 h-5" />} label="Audit Logs" collapsed={collapsed} />
+        </div>
         {!collapsed && (
-          <div className="text-xs text-muted-foreground text-center">
-            <span className="font-medium">v1.0.0</span> • JobKaro Admin
+          <div className="mt-6 flex items-center gap-3 px-3">
+            <div className="w-8 h-8 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-slate-600">
+              <span className="text-xs font-bold">JD</span>
+            </div>
+            <div className="flex-1 overflow-hidden">
+              <p className="text-sm font-medium text-slate-900 truncate">John Doe</p>
+              <p className="text-xs text-slate-500 truncate">Administrator</p>
+            </div>
+            <LogOut className="w-4 h-4 text-slate-400 hover:text-slate-900 cursor-pointer transition-colors" />
           </div>
         )}
       </div>

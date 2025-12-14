@@ -5,20 +5,33 @@ export const useDashboardStats = () => {
   return useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: async () => {
-      const [workersRes, usersRes, bookingsRes, paymentsRes, reportsRes, verificationsRes] = await Promise.all([
-        supabase.from('workers').select('id, verification_status, is_available'),
-        supabase.from('users').select('id, status'),
-        supabase.from('bookings').select('id, booking_status, payment_status'),
-        supabase.from('payments').select('id, status'),
-        supabase.from('reports').select('id, status'),
-        supabase.from('verification_requests').select('id, status'),
+      const fetchTable = async (table: string, select = 'id, status'): Promise<any[]> => {
+        // Strict Data Check: If using placeholder URL, return empty to prevent "ghost" data
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        if (!supabaseUrl || supabaseUrl.includes('placeholder')) {
+          return [];
+        }
+
+        // @ts-ignore - Supabase types are strict about table names
+        const { data, error } = await supabase.from(table).select(select);
+        if (error) {
+          console.warn(`Failed to fetch ${table}:`, error);
+          return [];
+        }
+        return data || [];
+      };
+
+      const [workers, users, bookings, payments, reports, verifications] = await Promise.all([
+        fetchTable('workers', 'id, verification_status, is_available'),
+        fetchTable('users', 'id, status'),
+        fetchTable('bookings', 'id, booking_status, payment_status'),
+        fetchTable('payments', 'id, status'),
+        fetchTable('reports', 'id, status'),
+        fetchTable('verification_requests', 'id, status'),
       ]);
 
-      const workers = workersRes.data || [];
-      const users = usersRes.data || [];
-      const bookings = bookingsRes.data || [];
-      const payments = paymentsRes.data || [];
-      const verifications = verificationsRes.data || [];
+      // usage of simplified variables directly
+
 
       return {
         totalWorkers: workers.length,
@@ -31,30 +44,41 @@ export const useDashboardStats = () => {
         pendingApprovals: verifications.filter(v => v.status === 'pending').length,
         activeWorkers: workers.filter(w => w.is_available).length,
         activeUsers: users.filter(u => u.status === 'active').length,
-        openReports: (reportsRes.data || []).filter(r => r.status === 'open').length,
+        openReports: reports.filter(r => r.status === 'open').length,
       };
     },
   });
 };
 
-export const useGrowthData = () => {
+export const useGrowthData = (days: number = 365) => {
   return useQuery({
-    queryKey: ['growth-data'],
+    queryKey: ['growth-data', days],
     queryFn: async () => {
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
       const { data, error } = await supabase
         .from('daily_statistics')
         .select('*')
-        .order('date', { ascending: true })
-        .limit(12);
+        .gte('date', startDate.toISOString())
+        .order('date', { ascending: true });
       if (error) throw error;
-      return (data || []).map(d => ({
-        month: new Date(d.date).toLocaleDateString('en-US', { month: 'short' }),
-        workers: d.new_workers || 0,
-        users: d.new_users || 0,
-        works: d.total_bookings || 0,
-        revenue: d.total_revenue || 0,
-        payouts: d.worker_earnings || 0,
-      }));
+      return (data || []).map(d => {
+        const date = new Date(d.date);
+        // For < 90 days, show Day Month (e.g., 12 Dec), else show Month Year (e.g., Dec 2024)
+        const label = days <= 90
+          ? date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })
+          : date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+        return {
+          month: label,
+          workers: d.new_workers || 0,
+          users: d.new_users || 0,
+          works: d.total_bookings || 0,
+          revenue: d.total_revenue || 0,
+          payouts: d.worker_earnings || 0,
+        };
+      });
     },
   });
 };
@@ -67,12 +91,12 @@ export const useCategoryVolume = () => {
         .from('bookings')
         .select('category_name');
       if (error) throw error;
-      
+
       const volumeMap: Record<string, number> = {};
       (data || []).forEach(b => {
         volumeMap[b.category_name] = (volumeMap[b.category_name] || 0) + 1;
       });
-      
+
       return Object.entries(volumeMap).map(([category, count]) => ({
         category,
         count,
@@ -91,7 +115,7 @@ export const useRecentActivity = () => {
         .order('created_at', { ascending: false })
         .limit(10);
       if (error) throw error;
-      
+
       return (data || []).map(log => ({
         id: log.id,
         action: log.description,

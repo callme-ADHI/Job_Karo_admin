@@ -19,6 +19,10 @@ import Payments from "@/pages/Payments";
 import Settings from "@/pages/Settings";
 import AuditLogs from "@/pages/AuditLogs";
 import NotFound from "@/pages/NotFound";
+import Login from "@/pages/auth/Login";
+import Register from "@/pages/auth/Register";
+import BannedUsers from "@/pages/BannedUsers";
+import CancelledWorks from "@/pages/works/CancelledWorks";
 
 const queryClient = new QueryClient();
 
@@ -27,8 +31,13 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
+          {/* Public Routes */}
+          <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/register" element={<Navigate to="/dashboard" replace />} />
+
+          {/* Protected Routes */}
           <Route path="/" element={<AdminLayout />}>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
@@ -38,6 +47,7 @@ const App = () => (
             <Route path="works/create" element={<CreateCategory />} />
             <Route path="works/detail/:id" element={<WorkDetail />} />
             <Route path="works/categories/:id/edit" element={<CreateCategory />} />
+            <Route path="works/cancelled" element={<CancelledWorks />} />
             <Route path="worker-approval" element={<WorkerApproval />} />
             <Route path="profiles" element={<Navigate to="/profiles/all" replace />} />
             <Route path="profiles/all" element={<ProfilesList />} />
@@ -48,6 +58,7 @@ const App = () => (
             <Route path="payments" element={<Payments />} />
             <Route path="settings" element={<Settings />} />
             <Route path="audit-logs" element={<AuditLogs />} />
+            <Route path="users/banned" element={<BannedUsers />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

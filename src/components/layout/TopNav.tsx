@@ -23,12 +23,9 @@ export const TopNav = ({ onMenuToggle }: TopNavProps) => {
   return (
     <header className="h-16 bg-card border-b border-border flex items-center justify-between px-6 sticky top-0 z-30">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={onMenuToggle} className="hover:bg-primary/10 transition-colors">
+        <Button variant="ghost" size="icon" onClick={onMenuToggle} className="text-muted-foreground hover:text-foreground">
           <Menu className="w-5 h-5" />
         </Button>
-        <div className="hidden md:block">
-          <h1 className="text-lg font-semibold text-foreground">JobKaro Admin</h1>
-        </div>
       </div>
 
       <div className="flex items-center gap-2">
@@ -82,7 +79,7 @@ export const TopNav = ({ onMenuToggle }: TopNavProps) => {
               ))
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem 
+            <DropdownMenuItem
               className="text-center justify-center text-primary cursor-pointer hover:text-primary"
               onClick={() => navigate('/notifications')}
             >
